@@ -30,7 +30,7 @@ jobs:
       # Installs pnpm (the version in package.json devEngines) and Node, and
       # caches the pnpm store.
       - name: Set up pnpm and Node.js
-        uses: pnpm/setup@v2
+        uses: pnpm/setup@v3
         with:
           runtime: node@${{ matrix.node }}
           cache: true
@@ -50,7 +50,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up pnpm and Node.js
-        uses: pnpm/setup@v2
+        uses: pnpm/setup@v3
         with:
           runtime: node@24
           cache: true
