@@ -8,7 +8,18 @@
   "excludeInternal": true,
   "excludePrivate": true,
   "categorizeByGroup": true,
-  "navigation": { "includeCategories": true },
+  "navigation": {
+    "includeCategories": true
+  },
   "treatWarningsAsErrors": false,
-  "cleanOutputDir": true
+  "cleanOutputDir": true,
+  "intentionallyNotExported": [
+    "AbortSignal",
+    "Cmd",
+    "Maybe",
+    "RemoteData",
+    "Result",
+    "Sub",
+    "Task"
+  ]
 }

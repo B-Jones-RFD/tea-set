@@ -1,5 +1,9 @@
-// Every public type of tea-set lives here. Naming follows Elm; `kind` is the
-// discriminant used by every tagged union. This file contains types only.
+/**
+ * Every public type of tea-set lives here. Naming follows Elm; `kind` is the
+ * discriminant used by every tagged union. This file contains types only.
+ *
+ * @module
+ */
 
 // ---------------------------------------------------------------------------
 // Runtime plumbing
@@ -11,12 +15,25 @@
  * The runtime hands a `Dispatch` to `view` and to every subscription source;
  * `element` also returns the program's own `dispatch` so outside code can send
  * messages in (the equivalent of an Elm incoming port).
+ *
+ * @category Runtime
+ * @example
+ * const view = (model: Model, dispatch: Dispatch<Msg>): void => {
+ *   button.onclick = () => dispatch({ kind: 'Incremented' })
+ * }
  */
 export type Dispatch<Msg> = (msg: Msg) => void
 
 /**
  * What a subscription source's `start` returns: a function that stops the
  * source and releases anything it holds (timers, listeners, sockets).
+ *
+ * @category Sub
+ * @example
+ * const start = (ms: number, dispatch: Dispatch<Msg>): Teardown => {
+ *   const id = setInterval(() => dispatch({ kind: 'Tick' }), ms)
+ *   return () => clearInterval(id)
+ * }
  */
 export type Teardown = () => void
 
@@ -30,6 +47,7 @@ export type Teardown = () => void
  * Build one with the `Just` / `Nothing` constructors and work with it through
  * the `Maybe` namespace (`Maybe.map`, `Maybe.withDefault`, …).
  *
+ * @category Maybe
  * @example
  * const first = (xs: number[]): Maybe<number> => (xs.length > 0 ? Just(xs[0]) : Nothing)
  * Maybe.withDefault(0, first([]))  // 0
@@ -44,6 +62,7 @@ export type Maybe<A> =
  * Build one with the `Ok` / `Err` constructors and work with it through the
  * `Result` namespace (`Result.map`, `Result.andThen`, …).
  *
+ * @category Result
  * @example
  * const parse = (s: string): Result<string, number> => {
  *   const n = Number(s)
@@ -62,6 +81,7 @@ export type Result<E, A> =
  * Build one with the `NotAsked` / `Loading` / `Failure` / `Success` constructors
  * and work with it through the `RemoteData` namespace.
  *
+ * @category RemoteData
  * @example
  * type Model = { user: RemoteData<HttpError, User> }
  * // on request:  { ...model, user: Loading }
@@ -91,6 +111,11 @@ export type RemoteData<E, A> =
  * that error, and the runtime reports it to `onError` with step `'perform'` or
  * `'attempt'`. Wrap Promise-based code with `Task.fromPromise` so its failures
  * stay `Err`s.
+ *
+ * @category Task
+ * @example
+ * const answer: Task<never, number> = Task.succeed(42)
+ * Task.perform((n) => ({ kind: 'AnswerReceived', n }), answer) // a Cmd<Msg>
  */
 export type Task<E, A> = {
   /** Start the work. Called by the runtime only; user code should not call this. */
@@ -114,6 +139,11 @@ export type Task<E, A> = {
  * `Map`, `Perform` and `Attempt` carry an inner type that is hidden from the
  * outside (an existential). TypeScript spells that with `any`; the constructors
  * keep the public signatures fully typed.
+ *
+ * @category Cmd
+ * @example
+ * const save = (draft: string): Cmd<Msg> =>
+ *   Cmd.effect((dispatch) => dispatch({ kind: 'Saved', draft }))
  */
 export type Cmd<Msg> =
   | { readonly kind: 'None' }
@@ -138,6 +168,12 @@ export type Cmd<Msg> =
 /**
  * The variants of `Cmd` that actually do work: `Perform`, `Attempt` and
  * `Effect`. `flattenCmd` returns a command's leaves for inspection in tests.
+ *
+ * @category Cmd
+ * @example
+ * const cmd = Cmd.batch(Task.perform(toMsg, Task.succeed(1)), Cmd.effect(focus))
+ * const leaves: CmdLeaf<Msg>[] = flattenCmd(cmd)
+ * leaves.map((leaf) => leaf.kind) // ['Perform', 'Effect']
  */
 export type CmdLeaf<Msg> = Extract<
   Cmd<Msg>,
@@ -159,6 +195,14 @@ export type CmdLeaf<Msg> = Extract<
  *
  * Create subscriptions with the `Sub` namespace: `Sub.fromSource` for a source,
  * `Sub.none` / `Sub.batch` to combine, `Sub.map` to relabel a child's.
+ *
+ * @category Sub
+ * @example
+ * const ticks: Sub<Msg> = Sub.fromSource('time/every', 1000, (ms, dispatch) => {
+ *   const id = setInterval(() => dispatch({ kind: 'Tick' }), ms)
+ *   return () => clearInterval(id)
+ * })
+ * subscriptions: (model) => (model.running ? ticks : Sub.none)
  */
 export type Sub<Msg> =
   | { readonly kind: 'None' }
@@ -171,8 +215,15 @@ export type Sub<Msg> =
  * `key` is the source's identity and `params` its configuration; the runtime
  * treats two sources with the same key and structurally equal params as the
  * same running source. `flattenSubs` returns a subscription's leaves.
+ *
+ * @category Sub
+ * @example
+ * const [source]: SubSource<Msg>[] = flattenSubs(ticks)
+ * source.key // 'time/every'
+ * source.params // 1000
  */
 export type SubSource<Msg> = {
+  /** The discriminant that marks this `Sub` variant as a single source. */
   readonly kind: 'Source'
   /** Identity of the source, e.g. `'time/every'`. Namespaced by `Sub.map`. */
   readonly key: string
@@ -194,6 +245,7 @@ export type SubSource<Msg> = {
  * `view` is a plain callback, so tea-set has no framework dependency: render
  * with the DOM, a virtual DOM library, a terminal, or nothing at all.
  *
+ * @category Runtime
  * @example
  * const program: Program<void, Model, Msg> = {
  *   init: () => [{ count: 0 }, Cmd.none],
@@ -230,6 +282,7 @@ export type Program<Flags, Model, Msg> = {
  * The child never learns the parent's `Msg` type; the parent maps both halves
  * onto its own messages with a `Translator`.
  *
+ * @category Composition
  * @example
  * type InternalMsg = { kind: 'QueryChanged'; query: string }
  * type ExternalMsg = { kind: 'UserChosen'; user: User }
@@ -243,6 +296,7 @@ export type ChildMsg<I, X> =
  * How a parent maps a child's messages onto its own `Msg` type `P`. Pass it to
  * `translate` (for `Cmd.map`, `Sub.map` and views) or `updateChild`.
  *
+ * @category Composition
  * @example
  * const searchTranslator: Translator<SearchBox.InternalMsg, SearchBox.ExternalMsg, Msg> = {
  *   onInternal: (msg) => ({ kind: 'SearchMsg', msg: Internal(msg) }),
@@ -271,6 +325,10 @@ export type Translator<I, X, P> = {
  *
  * `init` is not a step: a program with no initial model cannot run, so a
  * throwing `init` always propagates out of `element`.
+ *
+ * @category Runtime
+ * @example
+ * const isAsync = (step: ErrorStep): boolean => step === 'perform' || step === 'attempt'
  */
 export type ErrorStep =
   | 'update'
@@ -282,7 +340,15 @@ export type ErrorStep =
   | 'perform'
   | 'attempt'
 
-/** What the runtime knows about where an error happened. */
+/**
+ * What the runtime knows about where an error happened.
+ *
+ * @category Runtime
+ * @example
+ * const onError = (error: unknown, context: ErrorContext<Msg>): void => {
+ *   console.error(`tea-set ${context.step} failed`, context.msg, error)
+ * }
+ */
 export type ErrorContext<Msg> = {
   /** The stage that failed. */
   readonly step: ErrorStep
@@ -290,7 +356,17 @@ export type ErrorContext<Msg> = {
   readonly msg?: Msg
 }
 
-/** Arguments to `element`. */
+/**
+ * Arguments to `element`.
+ *
+ * @category Runtime
+ * @example
+ * const options: ElementOptions<void, Model, Msg> = {
+ *   program,
+ *   onError: (error, { step }) => console.error(step, error),
+ * }
+ * element(options)
+ */
 export type ElementOptions<Flags, Model, Msg> = {
   /** The program to run. */
   readonly program: Program<Flags, Model, Msg>
@@ -310,7 +386,15 @@ export type ElementOptions<Flags, Model, Msg> = {
   readonly onError?: (error: unknown, context: ErrorContext<Msg>) => void
 }
 
-/** A started program, as returned by `element`. */
+/**
+ * A started program, as returned by `element`.
+ *
+ * @category Runtime
+ * @example
+ * const app: Running<Msg> = element({ program })
+ * app.dispatch({ kind: 'Started' })
+ * app.stop()
+ */
 export type Running<Msg> = {
   /**
    * Send a message into the program from outside (an "incoming port").

@@ -1,4 +1,8 @@
-// The only impure module: the Cmd interpreter and the `element` program runner.
+/**
+ * The only impure module: the Cmd interpreter and the `element` program runner.
+ *
+ * @module
+ */
 
 import type {
   Cmd,
@@ -105,8 +109,12 @@ type RunningSub = { readonly params: unknown; readonly teardown: Teardown }
  * rethrown; the model is left as it was before the failing step. A throwing
  * `init` always propagates from this call.
  *
+ * @param options - The program to run, its `flags`, and an optional `onError`.
  * @returns `{ dispatch, stop }` — send messages in from outside, and shut the
  * program down (tearing down subscriptions and aborting in-flight tasks).
+ * @throws Whatever `program.init` throws; and, without `onError`, whatever
+ * any other synchronous start-up step throws.
+ * @category Runtime
  *
  * @example
  * const app = element({ program, onError: (error, { step }) => console.error(step, error) })

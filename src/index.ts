@@ -1,4 +1,11 @@
-// The package's public surface. Re-exports only.
+/**
+ * The Elm Architecture for TypeScript: `Cmd`, `Sub`, `Task`, `Maybe`,
+ * `Result`, `RemoteData`, parent/child composition and a small runtime
+ * (`element`). Every export is listed here; anything not re-exported is
+ * internal.
+ *
+ * @module
+ */
 
 // Types that have no namespace object. `Maybe`, `Result`, `RemoteData`,
 // `Task`, `Cmd` and `Sub` are exported below, each as both a type and a namespace.

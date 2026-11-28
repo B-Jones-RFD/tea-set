@@ -1,9 +1,19 @@
-// Elm's Sub: values describing event sources. Pure: building a Sub never
-// starts anything; the runtime starts, reconciles and tears down sources.
+/**
+ * Elm's Sub: values describing event sources. Pure: building a Sub never
+ * starts anything; the runtime starts, reconciles and tears down sources.
+ *
+ * @module
+ */
 
 import type { Dispatch, Sub as SubType, SubSource, Teardown } from './types.js'
 
-/** The `Sub` type, re-exported so `Sub` names both the type and the namespace. */
+/**
+ * The `Sub` type, re-exported so `Sub` names both the type and the namespace.
+ *
+ * @category Sub
+ * @example
+ * const sub: Sub<Msg> = Sub.none
+ */
 export type Sub<Msg> = SubType<Msg>
 
 const none: SubType<never> = { kind: 'None' }
@@ -21,14 +31,27 @@ const none: SubType<never> = { kind: 'None' }
  *   })
  *
  * subscriptions: (model) => (model.ticking ? everyMs(1000, () => ({ kind: 'Ticked' })) : Sub.none)
+ *
+ * @category Sub
  */
 export const Sub = {
-  /** No subscriptions. */
+  /**
+   * No subscriptions.
+   *
+   * @example
+   * subscriptions: () => Sub.none
+   */
   none,
 
   /**
    * Combine several subscriptions into one. Canonical like `Cmd.batch`:
    * nested batches are flattened and `Sub.none`s dropped.
+   *
+   * @param subs - The subscriptions to combine.
+   * @returns One `Sub` holding every source in `subs`, or `Sub.none` when there are none.
+   * @example
+   * Sub.batch(everyMs(1000, () => ({ kind: 'Ticked' })), onKeyDown(toKeyMsg))
+   * Sub.batch(Sub.none, Sub.none) // Sub.none
    */
   batch<Msg>(...subs: ReadonlyArray<SubType<Msg>>): SubType<Msg> {
     const flat: SubType<Msg>[] = []
@@ -56,6 +79,10 @@ export const Sub = {
    *   dispatch when the source should begin, and must return a teardown that
    *   stops it.
    *
+   * @param key - The source's identity.
+   * @param params - The source's configuration, compared structurally between updates.
+   * @param start - Begins the source and returns the teardown that stops it.
+   * @returns A `Sub` describing the source; nothing starts until the runtime runs it.
    * @example
    * const onKeyDown = <Msg>(toMsg: (key: string) => Msg): Sub<Msg> =>
    *   Sub.fromSource('keyboard/keydown', null, (_, dispatch) => {
@@ -78,6 +105,10 @@ export const Sub = {
    * (`namespace::key`) so two instances of the same child module do not
    * collapse into one running source.
    *
+   * @param namespace - The prefix added to every source key in `sub`.
+   * @param f - The function that turns a child message into a parent message.
+   * @param sub - The child's subscriptions.
+   * @returns The same sources, with namespaced keys, dispatching parent messages.
    * @example
    * subscriptions: (model) => Sub.map('search', toParent, SearchBox.subscriptions(model.search))
    */
@@ -106,6 +137,9 @@ export const Sub = {
  * Flatten a `Sub` tree to its `Source` leaves, in order. Useful in tests to
  * assert which sources a model subscribes to without starting any of them.
  *
+ * @param sub - The subscription tree to flatten.
+ * @returns The `Source` leaves of `sub`, in order; empty for `Sub.none`.
+ * @category Testing
  * @example
  * flattenSubs(subscriptions(model)).map((s) => s.key)  // ['time/every', 'search::keyboard/keydown']
  */

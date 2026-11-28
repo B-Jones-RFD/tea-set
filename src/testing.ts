@@ -1,5 +1,9 @@
-// Helpers for testing programs: inspect a Cmd as data, or run the interpreter
-// against one and collect what it dispatches.
+/**
+ * Helpers for testing programs: inspect a Cmd as data, or run the interpreter
+ * against one and collect what it dispatches.
+ *
+ * @module
+ */
 
 import type { Cmd, CmdLeaf, Dispatch, ErrorStep } from './types.js'
 import { performCmd } from './runtime.js'
@@ -12,6 +16,9 @@ export { flattenSubs } from './sub.js'
  * `run`. `Cmd.none`s vanish and batches are spliced. Nothing is performed, so
  * `update` can be asserted on without running any effect.
  *
+ * @param cmd - The command to flatten.
+ * @returns The command's leaves, in the order the runtime would perform them.
+ * @category Testing
  * @example
  * const [, cmd] = update({ kind: 'QueryChanged', query: 'ada' }, model)
  * expect(flattenCmd(cmd)).toHaveLength(1)
@@ -55,7 +62,18 @@ export function flattenCmd<Msg>(cmd: Cmd<Msg>): CmdLeaf<Msg>[] {
   return leaves
 }
 
-/** Options for `runCmd`. */
+/**
+ * Options for `runCmd`.
+ *
+ * @category Testing
+ * @example
+ * const seen: Msg[] = []
+ * const controller = new AbortController()
+ * const msgs = await runCmd(cmd, {
+ *   dispatch: (msg) => seen.push(msg),
+ *   signal: controller.signal,
+ * })
+ */
 export type RunCmdOptions<Msg> = {
   /** Also receive each message as it is dispatched, before `runCmd` resolves. */
   readonly dispatch?: Dispatch<Msg>
@@ -67,10 +85,28 @@ export type RunCmdOptions<Msg> = {
  * The error `runCmd` rejects with when an effect, task or `toMsg` failed.
  * `step` says which stage failed (see `ErrorStep`) and `cause` holds the
  * original error.
+ *
+ * @category Testing
+ * @example
+ * const cmd = Cmd.effect<Msg>(() => {
+ *   throw new Error('boom')
+ * })
+ * const error = await runCmd(cmd).catch((e: unknown) => e)
+ * expect(error).toBeInstanceOf(CmdError)
+ * expect((error as CmdError).step).toBe('effect')
  */
 export class CmdError extends Error {
   /** The stage that failed: `'effect'`, `'perform'` or `'attempt'`. */
   readonly step: ErrorStep
+  /**
+   * Create the error for a failed stage, keeping the original error as `cause`.
+   *
+   * @param step - The stage that failed.
+   * @param cause - The original error, thrown or rejected by caller code.
+   * @example
+   * const error = new CmdError('effect', new Error('boom'))
+   * error.message // "Cmd failed at step 'effect': boom"
+   */
   constructor(step: ErrorStep, cause: unknown) {
     super(
       `Cmd failed at step '${step}': ${cause instanceof Error ? cause.message : String(cause)}`,
@@ -92,6 +128,7 @@ export class CmdError extends Error {
  * @param options - An optional `signal` for the tasks and a `dispatch` that also sees each message.
  * @returns The messages dispatched, in order.
  * @throws {CmdError} When an effect, task or toMsg failed; the first failure wins.
+ * @category Testing
  * @example
  * const [, cmd] = update({ kind: 'QueryChanged', query: 'ada' }, model)
  * const msgs = await runCmd(cmd)
