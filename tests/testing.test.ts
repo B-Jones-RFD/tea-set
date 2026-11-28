@@ -93,6 +93,32 @@ describe('runCmd', () => {
     await expect(runCmd(cmd)).rejects.toMatchObject({ step: 'perform' })
   })
 
+  it('rejects with the first failure when several fail', async () => {
+    const cmd = Cmd.batch<Msg>(
+      Cmd.effect(() => {
+        throw 'first'
+      }),
+      Cmd.effect(() => {
+        throw 'second'
+      })
+    )
+    const err = await runCmd(cmd).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(CmdError)
+    expect((err as CmdError).step).toBe('effect')
+    expect((err as CmdError).cause).toBe('first')
+  })
+
+  it('reports a throwing toMsg in Task.attempt at step attempt', async () => {
+    const boom = new Error('boom')
+    const cmd = Task.attempt((): Msg => {
+      throw boom
+    }, Task.succeed(1))
+    const err = await runCmd(cmd).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(CmdError)
+    expect((err as CmdError).step).toBe('attempt')
+    expect((err as CmdError).cause).toBe(boom)
+  })
+
   it('honours an aborted signal: nothing is dispatched', async () => {
     const controller = new AbortController()
     controller.abort()

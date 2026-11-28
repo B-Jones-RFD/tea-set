@@ -9,6 +9,7 @@ import type {
   Program,
   Sub as SubType,
 } from '../src/types.js'
+import { flush } from './test-utils.js'
 
 // --- a small counter program used throughout ------------------------------
 
@@ -32,8 +33,6 @@ const interval = (ms: number): SubType<Msg> =>
       return () => clearInterval(id)
     }
   )
-
-const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 const makeProgram = (
   overrides: Partial<Program<number, Model, Msg>> = {}
@@ -258,16 +257,19 @@ describe('element subscriptions', () => {
 describe('element stop', () => {
   it('tears down subscriptions and ignores later dispatches', () => {
     vi.useFakeTimers()
-    const view = vi.fn()
-    const app = element({ program: makeProgram({ view }), flags: 0 })
-    app.dispatch({ kind: 'SetTick', ms: 10 })
-    expect(vi.getTimerCount()).toBe(1)
-    app.stop()
-    expect(vi.getTimerCount()).toBe(0)
-    const calls = view.mock.calls.length
-    app.dispatch({ kind: 'Inc' })
-    expect(view.mock.calls.length).toBe(calls)
-    vi.useRealTimers()
+    try {
+      const view = vi.fn()
+      const app = element({ program: makeProgram({ view }), flags: 0 })
+      app.dispatch({ kind: 'SetTick', ms: 10 })
+      expect(vi.getTimerCount()).toBe(1)
+      app.stop()
+      expect(vi.getTimerCount()).toBe(0)
+      const calls = view.mock.calls.length
+      app.dispatch({ kind: 'Inc' })
+      expect(view.mock.calls.length).toBe(calls)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('aborts in-flight tasks: no Msg arrives after stop', async () => {
@@ -479,5 +481,115 @@ describe('element error handling', () => {
       { step: 'perform', msg: { kind: 'Fetch', task: 'fail' } },
     ])
     expect(seen).toEqual([0, 0])
+  })
+
+  // A program whose 'Inc' returns `cmd` instead of incrementing.
+  const onInc = (cmd: CmdType<Msg>): Program<number, Model, Msg> =>
+    makeProgram({
+      update: (msg, model) =>
+        msg.kind === 'Inc' ? [model, cmd] : makeProgram().update(msg, model),
+    })
+
+  // Records each reported error as [message, context].
+  const recorder = () => {
+    const errors: [string, ErrorContext<Msg>][] = []
+    const onError = (error: unknown, context: ErrorContext<Msg>) =>
+      void errors.push([(error as Error).message, context])
+    return { errors, onError }
+  }
+
+  it('an attempted task whose toMsg throws is reported with step attempt', async () => {
+    const { errors, onError } = recorder()
+    const app = element({
+      program: onInc(
+        Task.attempt((): Msg => {
+          throw new Error('toMsg')
+        }, Task.succeed(1))
+      ),
+      flags: 0,
+      onError,
+    })
+    app.dispatch({ kind: 'Inc' })
+    await flush()
+    expect(errors).toEqual([
+      ['toMsg', { step: 'attempt', msg: { kind: 'Inc' } }],
+    ])
+  })
+
+  it('an attempted task rejecting because caller code threw is reported with step attempt', async () => {
+    const { errors, onError } = recorder()
+    const toMsg = vi.fn((): Msg => ({ kind: 'Tick' }))
+    const app = element({
+      program: onInc(
+        Task.attempt(
+          toMsg,
+          Task.map(() => {
+            throw new Error('mapper')
+          }, Task.succeed(1))
+        )
+      ),
+      flags: 0,
+      onError,
+    })
+    app.dispatch({ kind: 'Inc' })
+    await flush()
+    expect(errors).toEqual([
+      ['mapper', { step: 'attempt', msg: { kind: 'Inc' } }],
+    ])
+    expect(toMsg).not.toHaveBeenCalled() // a rejection is not delivered as an Err
+  })
+
+  it('a performed task rejecting because caller code threw is reported with step perform', async () => {
+    const { errors, onError } = recorder()
+    const app = element({
+      program: onInc(
+        Task.perform(
+          (): Msg => ({ kind: 'Tick' }),
+          Task.map(() => {
+            throw new Error('mapper')
+          }, Task.succeed(1))
+        )
+      ),
+      flags: 0,
+      onError,
+    })
+    app.dispatch({ kind: 'Inc' })
+    await flush()
+    expect(errors).toEqual([
+      ['mapper', { step: 'perform', msg: { kind: 'Inc' } }],
+    ])
+  })
+
+  it('without onError, messages queued behind a rethrown failure run on the next dispatch', () => {
+    const seen: number[] = []
+    const program = makeProgram({
+      update: (msg, model) =>
+        msg.kind === 'IncTwice'
+          ? [
+              model,
+              Cmd.effect((dispatch) => {
+                dispatch({ kind: 'Throw' })
+                dispatch({ kind: 'Inc' })
+              }),
+            ]
+          : makeProgram().update(msg, model),
+      view: (m) => void seen.push(m.count),
+    })
+    const app = element({ program, flags: 0 })
+    expect(() => app.dispatch({ kind: 'IncTwice' })).toThrow('update exploded')
+    expect(seen).toEqual([0, 0]) // the queued Inc has not run
+    app.dispatch({ kind: 'Inc' })
+    expect(seen).toEqual([0, 0, 1, 2]) // the queued Inc, then the new one
+  })
+
+  it('an error thrown by onError leaves dispatch', () => {
+    const app = element({
+      program: makeProgram(),
+      flags: 0,
+      onError: () => {
+        throw new Error('onError exploded')
+      },
+    })
+    expect(() => app.dispatch({ kind: 'Throw' })).toThrow('onError exploded')
   })
 })

@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest'
+import * as fc from 'fast-check'
 import { Ok, Err, Result, assertNever } from '../src/result.js'
 import { Just, Nothing } from '../src/maybe.js'
 import type { Maybe, Result as ResultType } from '../src/types.js'
-
-const inc = (n: number) => n + 1
-const dbl = (n: number) => n * 2
+import { inc, resultArb } from './test-utils.js'
 
 describe('Result', () => {
   it('constructs tagged data', () => {
@@ -12,12 +11,7 @@ describe('Result', () => {
     expect(Err('e')).toEqual({ kind: 'Err', error: 'e' })
   })
 
-  it('map obeys identity and composition and passes Err through', () => {
-    const r: ResultType<string, number> = Ok(3)
-    expect(Result.map((x) => x, r)).toEqual(r)
-    expect(Result.map(dbl, Result.map(inc, r))).toEqual(
-      Result.map((x) => dbl(inc(x)), r)
-    )
+  it('map passes Err through', () => {
     expect(Result.map(inc, Err('e'))).toEqual(Err('e'))
   })
 
@@ -55,6 +49,79 @@ describe('Result', () => {
     expect(Result.isOk(r)).toBe(false)
     expect(Result.isErr(r)).toBe(true)
     if (Result.isErr(r)) expect(r.error).toBe('e')
+  })
+})
+
+describe('Result laws', () => {
+  const results = resultArb(fc.string(), fc.integer())
+  const numFn = fc.func<[number], number>(fc.integer())
+  const strFn = fc.func<[string], string>(fc.string())
+  const chain = fc.func<[number], ResultType<string, number>>(
+    resultArb(fc.string(), fc.integer())
+  )
+
+  it('map identity: map(x => x, r) equals r', () => {
+    fc.assert(
+      fc.property(results, (r) => {
+        expect(Result.map((x: number) => x, r)).toEqual(r)
+      })
+    )
+  })
+
+  it('map composition: map(g ∘ f, r) equals map(g, map(f, r))', () => {
+    fc.assert(
+      fc.property(numFn, numFn, results, (f, g, r) => {
+        expect(Result.map((x: number) => g(f(x)), r)).toEqual(
+          Result.map(g, Result.map(f, r))
+        )
+      })
+    )
+  })
+
+  it('mapError identity: mapError(e => e, r) equals r', () => {
+    fc.assert(
+      fc.property(results, (r) => {
+        expect(Result.mapError((e: string) => e, r)).toEqual(r)
+      })
+    )
+  })
+
+  it('mapError composition: mapError(g ∘ f, r) equals mapError(g, mapError(f, r))', () => {
+    fc.assert(
+      fc.property(strFn, strFn, results, (f, g, r) => {
+        expect(Result.mapError((e: string) => g(f(e)), r)).toEqual(
+          Result.mapError(g, Result.mapError(f, r))
+        )
+      })
+    )
+  })
+
+  it('andThen left identity: andThen(f, Ok(a)) equals f(a)', () => {
+    fc.assert(
+      fc.property(chain, fc.integer(), (f, a) => {
+        expect(Result.andThen(f, Ok(a))).toEqual(f(a))
+      })
+    )
+  })
+
+  it('andThen right identity: andThen(Ok, r) equals r', () => {
+    fc.assert(
+      fc.property(results, (r) => {
+        expect(
+          Result.andThen((x: number): ResultType<string, number> => Ok(x), r)
+        ).toEqual(r)
+      })
+    )
+  })
+
+  it('andThen associativity', () => {
+    fc.assert(
+      fc.property(chain, chain, results, (f, g, r) => {
+        expect(Result.andThen(g, Result.andThen(f, r))).toEqual(
+          Result.andThen((x: number) => Result.andThen(g, f(x)), r)
+        )
+      })
+    )
   })
 })
 

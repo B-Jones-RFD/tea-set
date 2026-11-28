@@ -9,6 +9,7 @@ import {
 } from '../src/compose.js'
 import { Cmd } from '../src/cmd.js'
 import { Task } from '../src/task.js'
+import { runCmd } from '../src/testing.js'
 import type { ChildMsg, Cmd as CmdType, Translator } from '../src/types.js'
 
 // --- A child module. It knows nothing about any parent. ---------------------
@@ -55,30 +56,6 @@ const leftTranslator: Translator<CounterInternal, CounterExternal, ParentMsg> =
     onExternal: (ev) => ({ kind: 'Alert', text: `left hit ${ev.count}` }),
   }
 
-/** Perform an Effect-only Cmd synchronously, collecting messages. */
-const collect = <Msg>(cmd: CmdType<Msg>): Msg[] => {
-  const out: Msg[] = []
-  const walk = <A>(c: CmdType<A>, emit: (a: A) => void): void => {
-    switch (c.kind) {
-      case 'None':
-        return
-      case 'Batch':
-        c.cmds.forEach((x) => walk(x, emit))
-        return
-      case 'Map':
-        walk(c.cmd, (a) => emit(c.f(a)))
-        return
-      case 'Effect':
-        c.run(emit)
-        return
-      default:
-        throw new Error(`collect: unexpected ${c.kind}`)
-    }
-  }
-  walk(cmd, (m) => out.push(m))
-  return out
-}
-
 describe('Internal / External', () => {
   it('build tagged data', () => {
     expect(Internal({ kind: 'Increment' })).toEqual({
@@ -90,13 +67,15 @@ describe('Internal / External', () => {
 })
 
 describe('raise', () => {
-  it('builds an Effect that dispatches the External event', () => {
+  it('builds an Effect that dispatches the External event', async () => {
     const cmd = raise<CounterInternal, CounterExternal>({
       kind: 'LimitReached',
       count: 9,
     })
     expect(cmd.kind).toBe('Effect')
-    expect(collect(cmd)).toEqual([External({ kind: 'LimitReached', count: 9 })])
+    expect(await runCmd(cmd)).toEqual([
+      External({ kind: 'LimitReached', count: 9 }),
+    ])
   })
 })
 
@@ -119,7 +98,7 @@ describe('translate', () => {
 })
 
 describe('delegate', () => {
-  it('passes the model through and maps the Cmd', () => {
+  it('passes the model through and maps the Cmd', async () => {
     const toParent = translate(leftTranslator)
     const [model, cmd] = delegate(
       toParent,
@@ -127,7 +106,7 @@ describe('delegate', () => {
     )
     expect(model).toEqual({ count: 2, limit: 2 })
     expect(cmd.kind).toBe('Map')
-    expect(collect(cmd)).toEqual([{ kind: 'Alert', text: 'left hit 2' }])
+    expect(await runCmd(cmd)).toEqual([{ kind: 'Alert', text: 'left hit 2' }])
   })
 
   it('leaves Cmd.none as none', () => {
@@ -207,7 +186,7 @@ describe('updateChild', () => {
     expect(c1).toBe(Cmd.none)
   })
 
-  it('translates a child External event into a parent Msg that the parent then handles', () => {
+  it('translates a child External event into a parent Msg that the parent then handles', async () => {
     const [m1] = Parent.update(
       { kind: 'LeftMsg', msg: Internal({ kind: 'Increment' }) },
       Parent.init()
@@ -217,7 +196,7 @@ describe('updateChild', () => {
       m1
     )
     expect(m2.left.count).toBe(2)
-    const raised = collect(c2)
+    const raised = await runCmd(c2)
     expect(raised).toEqual([{ kind: 'Alert', text: 'left hit 2' }])
     const [m3] = Parent.update(raised[0]!, m2)
     expect(m3.alerts).toEqual(['left hit 2'])
