@@ -30,7 +30,8 @@ export const Success = <A>(value: A): RemoteDataType<never, A> => ({
 
 /**
  * Functions for working with `RemoteData` values. Every function takes the
- * `RemoteData` as its last argument, as in Elm.
+ * `RemoteData` as its last argument, as in Elm. A function passed in is called
+ * synchronously; if it throws, the error propagates to the caller unchanged.
  *
  * @example
  * case 'UsersReceived':

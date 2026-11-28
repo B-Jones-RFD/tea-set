@@ -13,7 +13,8 @@ export const Nothing: MaybeType<never> = { kind: 'Nothing' }
 
 /**
  * Functions for working with `Maybe` values. Every function takes the `Maybe`
- * as its last argument, as in Elm.
+ * as its last argument, as in Elm. A function passed in is called
+ * synchronously; if it throws, the error propagates to the caller unchanged.
  *
  * @example
  * const port = Maybe.withDefault(3000, Maybe.map(Number, Maybe.fromNullable(process.env.PORT)))

@@ -61,7 +61,25 @@ describe('Result', () => {
 describe('assertNever', () => {
   it('throws with the offending value when reached at runtime', () => {
     expect(() => assertNever({ kind: 'Bogus' } as never)).toThrow(
-      'Unhandled variant'
+      'Unhandled variant: {"kind":"Bogus"}'
+    )
+  })
+
+  it('still throws its own error for a cyclic value', () => {
+    const cyclic: { self?: unknown } = {}
+    cyclic.self = cyclic
+    expect(() => assertNever(cyclic as never)).toThrow(
+      'Unhandled variant: [object Object]'
+    )
+  })
+
+  it('still throws its own error for a BigInt', () => {
+    expect(() => assertNever(10n as never)).toThrow('Unhandled variant: 10')
+  })
+
+  it('names undefined, which JSON.stringify cannot', () => {
+    expect(() => assertNever(undefined as never)).toThrow(
+      'Unhandled variant: undefined'
     )
   })
 

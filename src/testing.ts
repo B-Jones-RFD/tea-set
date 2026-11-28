@@ -88,6 +88,10 @@ export class CmdError extends Error {
  * dispatched, in order, once all its tasks have settled. Rejects with a
  * `CmdError` if an effect, task or `toMsg` failed (the first failure wins).
  *
+ * @param cmd - The command to perform.
+ * @param options - An optional `signal` for the tasks and a `dispatch` that also sees each message.
+ * @returns The messages dispatched, in order.
+ * @throws {CmdError} When an effect, task or toMsg failed; the first failure wins.
  * @example
  * const [, cmd] = update({ kind: 'QueryChanged', query: 'ada' }, model)
  * const msgs = await runCmd(cmd)

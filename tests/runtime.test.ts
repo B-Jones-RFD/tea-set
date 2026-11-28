@@ -314,6 +314,59 @@ describe('element stop', () => {
     app.stop()
     expect(box.signal?.aborted).toBe(true)
   })
+
+  // Three sources whose first teardown throws; records which were torn down.
+  const threeSources = () => {
+    const tornDown: string[] = []
+    const source = (key: string, fails: boolean): SubType<string> =>
+      Sub.fromSource<string, null>(key, null, () => () => {
+        tornDown.push(key)
+        if (fails) throw new Error(`teardown ${key}`)
+      })
+    const program: Program<void, null, string> = {
+      init: () => [null, Cmd.none],
+      update: (_msg, model) => [model, Cmd.none],
+      view: () => {},
+      subscriptions: () =>
+        Sub.batch(source('a', true), source('b', false), source('c', true)),
+    }
+    return { program, tornDown }
+  }
+
+  it('without onError, tears down every source and then rethrows the first error', () => {
+    const { program, tornDown } = threeSources()
+    const app = element({ program })
+    expect(() => app.stop()).toThrow('teardown a')
+    expect(tornDown).toEqual(['a', 'b', 'c'])
+  })
+
+  it('with onError, tears down every source and reports each failure', () => {
+    const { program, tornDown } = threeSources()
+    const onError = vi.fn()
+    const app = element({ program, onError })
+    app.stop()
+    expect(tornDown).toEqual(['a', 'b', 'c'])
+    expect(onError).toHaveBeenCalledTimes(2)
+    expect(
+      onError.mock.calls.map(([error, context]) => [
+        (error as Error).message,
+        context,
+      ])
+    ).toEqual([
+      ['teardown a', { step: 'sub-teardown' }],
+      ['teardown c', { step: 'sub-teardown' }],
+    ])
+  })
+
+  it('a second stop() is a no-op', () => {
+    const { program, tornDown } = threeSources()
+    const onError = vi.fn()
+    const app = element({ program, onError })
+    app.stop()
+    app.stop()
+    expect(tornDown).toEqual(['a', 'b', 'c'])
+    expect(onError).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('element error handling', () => {

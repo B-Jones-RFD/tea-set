@@ -219,9 +219,20 @@ export function element<Flags, Model, Msg>(
     stopped = true
     controller.abort()
     queue.length = 0
-    const fail = report(undefined)
-    for (const sub of running.values()) teardown(sub, fail)
+    const subs = [...running.values()]
     running.clear()
+    // Every source is torn down even if one teardown throws; without onError
+    // the first failure is rethrown once all of them have run.
+    let failure: { error: unknown } | undefined
+    for (const sub of subs) {
+      try {
+        sub.teardown()
+      } catch (error) {
+        if (onError) onError(error, { step: 'sub-teardown' })
+        else failure ??= { error }
+      }
+    }
+    if (failure) throw failure.error
   }
 
   // Start-up. `init` failures propagate: there is no model to continue with.

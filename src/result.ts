@@ -18,7 +18,8 @@ export const Err = <E>(error: E): ResultType<E, never> => ({
 
 /**
  * Functions for working with `Result` values. Every function takes the
- * `Result` as its last argument, as in Elm.
+ * `Result` as its last argument, as in Elm. A function passed in is called
+ * synchronously; if it throws, the error propagates to the caller unchanged.
  *
  * @example
  * const age = Result.andThen(nonNegative, Result.fromMaybe('missing', Maybe.fromNullable(input.age)))
@@ -81,6 +82,9 @@ export const Result = {
  * type `never` and this compiles; add a variant to the union without handling
  * it and the call becomes a type error. Throws if somehow reached at runtime.
  *
+ * @param value - The value no branch handled; typed `never` when the `switch` is exhaustive.
+ * @returns Never returns.
+ * @throws {Error} Always, with message `Unhandled variant: …`, if reached at runtime.
  * @example
  * switch (msg.kind) {
  *   case 'Incremented': return [{ ...model, count: model.count + 1 }, Cmd.none]
@@ -89,5 +93,15 @@ export const Result = {
  * }
  */
 export function assertNever(value: never): never {
-  throw new Error(`Unhandled variant: ${JSON.stringify(value)}`)
+  throw new Error(`Unhandled variant: ${describe(value)}`)
+}
+
+// JSON.stringify throws on cycles and BigInt; the error assertNever reports
+// must be its own.
+const describe = (value: unknown): string => {
+  try {
+    return JSON.stringify(value) ?? String(value)
+  } catch {
+    return String(value)
+  }
 }

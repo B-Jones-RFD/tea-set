@@ -85,8 +85,12 @@ export type RemoteData<E, A> =
  * from `update`; the runtime then calls `run` with the program's `AbortSignal`
  * so in-flight work is cancelled by `stop()`.
  *
- * Implementations never throw or reject: failures arrive as `Err`. Use
- * `Task.fromPromise` to wrap Promise-based code so this holds.
+ * Tasks never reject for a failure they model: those arrive as `Err`. If
+ * caller code a task runs throws (a mapper passed to `Task.map`, `mapError`,
+ * `andThen` or `map2`, or `onError` in `Task.fromPromise`), `run` rejects with
+ * that error, and the runtime reports it to `onError` with step `'perform'` or
+ * `'attempt'`. Wrap Promise-based code with `Task.fromPromise` so its failures
+ * stay `Err`s.
  */
 export type Task<E, A> = {
   /** Start the work. Called by the runtime only; user code should not call this. */
@@ -262,8 +266,8 @@ export type Translator<I, X, P> = {
  * - `'update'`, `'view'`, `'subscriptions'`: the program function of that name threw.
  * - `'sub-start'`, `'sub-teardown'`: a subscription source's `start` or its teardown threw.
  * - `'effect'`: a `Cmd.effect` function threw.
- * - `'perform'`: a task passed to `Task.perform` produced an `Err` anyway, or its `toMsg` threw.
- * - `'attempt'`: the `toMsg` of a `Task.attempt` threw (a failing task is not an error here — it arrives as an `Err` message).
+ * - `'perform'`: a task passed to `Task.perform` produced an `Err` anyway, rejected because caller code inside it threw, or its `toMsg` threw.
+ * - `'attempt'`: a task passed to `Task.attempt` rejected because caller code inside it threw, or its `toMsg` threw. A failing task is not an error here: it arrives as an `Err` message.
  *
  * `init` is not a step: a program with no initial model cannot run, so a
  * throwing `init` always propagates out of `element`.
@@ -297,6 +301,11 @@ export type ElementOptions<Flags, Model, Msg> = {
    * before that step and the program keeps running. Without it, synchronous
    * failures throw out of `dispatch` (or out of `element` during start-up) and
    * asynchronous ones surface as unhandled rejections.
+   *
+   * If `onError` itself throws, that error leaves `dispatch` (or `element`)
+   * for a synchronous step, and is an unhandled rejection for an asynchronous
+   * one. Without `onError`, messages queued behind a failing one are processed
+   * on the next `dispatch`.
    */
   readonly onError?: (error: unknown, context: ErrorContext<Msg>) => void
 }
@@ -313,6 +322,8 @@ export type Running<Msg> = {
    * Shut the program down: tears down every subscription, aborts the
    * `AbortSignal` handed to tasks (results arriving afterwards are discarded),
    * and makes further `dispatch` calls no-ops. Safe to call more than once.
+   * If a teardown throws, the rest still run; the error goes to `onError`, or
+   * without it the first one is rethrown after all teardowns.
    */
   readonly stop: () => void
 }

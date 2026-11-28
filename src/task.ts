@@ -19,7 +19,8 @@ const abortReason = (signal: AbortSignal): unknown =>
  * A task describes work; nothing happens until it is turned into a `Cmd` with
  * `Task.attempt` or `Task.perform` and returned from `update`. The runtime then
  * runs it with the program's `AbortSignal`, so `stop()` cancels it. Every
- * combinator takes the task as its last argument, as in Elm.
+ * combinator takes the task as its last argument, as in Elm. A function passed
+ * to a combinator should not throw; if it does, the task rejects (see `Task`).
  *
  * @example
  * const fetchUser = (id: string): Task<HttpError, User> =>
