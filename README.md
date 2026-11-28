@@ -22,7 +22,8 @@ import { Cmd, Sub, element, assertNever } from '@b-jones-rfd/tea-set'
 import type { Program } from '@b-jones-rfd/tea-set'
 
 type Model = { count: number; ticking: boolean }
-type Msg = { kind: 'Incremented' } | { kind: 'TickingToggled' } | { kind: 'Ticked' }
+type Msg =
+  { kind: 'Incremented' } | { kind: 'TickingToggled' } | { kind: 'Ticked' }
 
 const everyMs = <Msg>(ms: number, toMsg: () => Msg): Sub<Msg> =>
   Sub.fromSource('time/every', { ms }, ({ ms }, dispatch) => {
@@ -47,7 +48,8 @@ const program: Program<void, Model, Msg> = {
 
   // Declared, never started by hand: the runtime starts, restarts and stops sources
   // as the value returned here changes after each update.
-  subscriptions: (model) => (model.ticking ? everyMs(1000, () => ({ kind: 'Ticked' })) : Sub.none),
+  subscriptions: (model) =>
+    model.ticking ? everyMs(1000, () => ({ kind: 'Ticked' })) : Sub.none,
 
   view: (model, dispatch) => {
     document.body.textContent = `count: ${model.count}`
@@ -106,7 +108,8 @@ A child's `Msg` is split with `ChildMsg<Internal, External>`: `Internal` message
 import { Cmd, Internal, raise } from '@b-jones-rfd/tea-set'
 import type { ChildMsg } from '@b-jones-rfd/tea-set'
 
-export type InternalMsg = { kind: 'QueryChanged'; query: string } | { kind: 'Chose'; user: User }
+export type InternalMsg =
+  { kind: 'QueryChanged'; query: string } | { kind: 'Chose'; user: User }
 export type ExternalMsg = { kind: 'UserChosen'; user: User }
 export type Msg = ChildMsg<InternalMsg, ExternalMsg>
 
@@ -114,7 +117,10 @@ export const update = (msg: Msg, model: Model): [Model, Cmd<Msg>] => {
   if (msg.kind === 'External') return [model, Cmd.none] // addressed to the parent
   switch (msg.msg.kind) {
     case 'Chose':
-      return [{ ...model, open: false }, raise({ kind: 'UserChosen', user: msg.msg.user })]
+      return [
+        { ...model, open: false },
+        raise({ kind: 'UserChosen', user: msg.msg.user }),
+      ]
     // …
   }
 }
@@ -122,15 +128,30 @@ export const update = (msg: Msg, model: Model): [Model, Cmd<Msg>] => {
 
 ```ts
 // app.ts (parent)
-import { Cmd, Sub, Internal, translate, updateChild } from '@b-jones-rfd/tea-set'
+import {
+  Cmd,
+  Sub,
+  Internal,
+  translate,
+  updateChild,
+} from '@b-jones-rfd/tea-set'
 import type { Translator } from '@b-jones-rfd/tea-set'
 import * as SearchBox from './search-box'
 
-type Msg = { kind: 'SearchMsg'; msg: SearchBox.Msg } | { kind: 'UrlChanged'; path: string }
+type Msg =
+  | { kind: 'SearchMsg'; msg: SearchBox.Msg }
+  | { kind: 'UrlChanged'; path: string }
 
-const searchTranslator: Translator<SearchBox.InternalMsg, SearchBox.ExternalMsg, Msg> = {
+const searchTranslator: Translator<
+  SearchBox.InternalMsg,
+  SearchBox.ExternalMsg,
+  Msg
+> = {
   onInternal: (msg) => ({ kind: 'SearchMsg', msg: Internal(msg) }),
-  onExternal: (event) => ({ kind: 'UrlChanged', path: `/users/${event.user.id}` }),
+  onExternal: (event) => ({
+    kind: 'UrlChanged',
+    path: `/users/${event.user.id}`,
+  }),
 }
 const toParent = translate(searchTranslator)
 
@@ -152,30 +173,30 @@ const search = updateChild({
 
 Every namespace below is also a type of the same name (`const m: Maybe<number> = Maybe.map(…)`).
 
-| Namespace | Members |
-|---|---|
-| `Cmd` | `none`, `batch`, `map`, `effect` |
-| `Sub` | `none`, `batch`, `map(namespace, f, sub)`, `fromSource(key, params, start)` |
-| `Task` | `succeed`, `fail`, `fromPromise`, `map`, `mapError`, `andThen`, `map2`, `sequence`, `perform`, `attempt` |
-| `Maybe` | `map`, `map2`, `andThen`, `withDefault`, `isJust`, `isNothing`, `fromNullable`, `toNullable` |
-| `Result` | `map`, `mapError`, `andThen`, `withDefault`, `toMaybe`, `fromMaybe`, `isOk`, `isErr` |
-| `RemoteData` | `map`, `mapError`, `withDefault`, `fromResult`, `toMaybe`, `isSuccess`, `isLoading` |
+| Namespace    | Members                                                                                                  |
+| ------------ | -------------------------------------------------------------------------------------------------------- |
+| `Cmd`        | `none`, `batch`, `map`, `effect`                                                                         |
+| `Sub`        | `none`, `batch`, `map(namespace, f, sub)`, `fromSource(key, params, start)`                              |
+| `Task`       | `succeed`, `fail`, `fromPromise`, `map`, `mapError`, `andThen`, `map2`, `sequence`, `perform`, `attempt` |
+| `Maybe`      | `map`, `map2`, `andThen`, `withDefault`, `isJust`, `isNothing`, `fromNullable`, `toNullable`             |
+| `Result`     | `map`, `mapError`, `andThen`, `withDefault`, `toMaybe`, `fromMaybe`, `isOk`, `isErr`                     |
+| `RemoteData` | `map`, `mapError`, `withDefault`, `fromResult`, `toMaybe`, `isSuccess`, `isLoading`                      |
 
-| Constructors | |
-|---|---|
-| `Just`, `Nothing` | `Maybe` |
-| `Ok`, `Err` | `Result` |
+| Constructors                                |              |
+| ------------------------------------------- | ------------ |
+| `Just`, `Nothing`                           | `Maybe`      |
+| `Ok`, `Err`                                 | `Result`     |
 | `NotAsked`, `Loading`, `Failure`, `Success` | `RemoteData` |
-| `Internal`, `External` | `ChildMsg` |
+| `Internal`, `External`                      | `ChildMsg`   |
 
-| Function | |
-|---|---|
-| `element({ program, flags?, onError? })` | Start a program; returns `{ dispatch, stop }` |
-| `translate(translator)` | `ChildMsg → ParentMsg` |
-| `delegate(f, [model, cmd])` | Map a child's `Cmd` into the parent's |
-| `updateChild({ get, set, translator, update })` | A parent-shaped update step for one child |
-| `raise(event)` | A `Cmd` that raises an `External` event |
-| `assertNever(x)` | Exhaustiveness check for `switch` |
+| Function                                        |                                               |
+| ----------------------------------------------- | --------------------------------------------- |
+| `element({ program, flags?, onError? })`        | Start a program; returns `{ dispatch, stop }` |
+| `translate(translator)`                         | `ChildMsg → ParentMsg`                        |
+| `delegate(f, [model, cmd])`                     | Map a child's `Cmd` into the parent's         |
+| `updateChild({ get, set, translator, update })` | A parent-shaped update step for one child     |
+| `raise(event)`                                  | A `Cmd` that raises an `External` event       |
+| `assertNever(x)`                                | Exhaustiveness check for `switch`             |
 
 Types: `Program`, `Dispatch`, `ChildMsg`, `Translator`, `ElementOptions`, `ErrorContext`, `ErrorStep`, `Running`, `SubSource`, `CmdLeaf`, `Teardown`.
 
@@ -186,9 +207,12 @@ Because a `Cmd` is data, `update` can be tested without running anything:
 ```ts
 import { flattenCmd, runCmd } from '@b-jones-rfd/tea-set'
 
-const [model, cmd] = update({ kind: 'QueryChanged', query: 'ada' }, initialModel)
-flattenCmd(cmd)           // → [{ kind: 'Attempt', task, toMsg }] — inspect without performing
-await runCmd(cmd)         // → the Msgs it dispatches, once every task has settled
+const [model, cmd] = update(
+  { kind: 'QueryChanged', query: 'ada' },
+  initialModel
+)
+flattenCmd(cmd) // → [{ kind: 'Attempt', task, toMsg }] — inspect without performing
+await runCmd(cmd) // → the Msgs it dispatches, once every task has settled
 ```
 
 `runCmd` rejects with a `CmdError { step, cause }` if an effect or task fails. `flattenSubs(sub)` lists a subscription's `Source` leaves.
@@ -207,4 +231,4 @@ await runCmd(cmd)         // → the Msgs it dispatches, once every task has set
 
 ## License
 
-Apache-2.0
+MIT. Versions before 2.1.0 were released under Apache-2.0.

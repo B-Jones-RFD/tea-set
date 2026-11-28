@@ -1,14 +1,9 @@
 {
+  // src/ only. Used by tsdown, by `pnpm lint` and by the editor.
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ESNext",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "outDir": "./dist",
-    "rootDir": "./src",
-    "strict": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "ignoreDeprecations": "6.0"
+    // No Node types: the compiler rejects Node APIs in src/ (see src/globals.d.ts).
+    "types": []
   },
-  "include": ["src/**/*"]
+  "include": ["src"]
 }

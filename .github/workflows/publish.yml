@@ -18,19 +18,20 @@ jobs:
   publish:
     name: Publish
     runs-on: ubuntu-latest
-    # Approval gate. Create an environment named `npm` in the repo settings (with
-    # required reviewers) and enter the same name when registering this workflow
-    # as a trusted publisher on npmjs.com.
+    # Approval gate: every run waits for Chris. The repository has an environment
+    # named `npm` with Chris as required reviewer, and the npm trusted publisher
+    # names the same environment.
     environment: npm
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      # Installs pnpm (version from package.json devEngines) and Node 24, and caches the pnpm store.
-      # pnpm 11 publishes natively (no npm CLI) and performs the OIDC exchange for
-      # npm Trusted Publishing itself, so no NPM_TOKEN is configured.
+      # Installs pnpm (the version in package.json devEngines) and Node, and
+      # caches the pnpm store. pnpm 11 publishes natively, without the npm CLI,
+      # and does the OIDC exchange for npm Trusted Publishing itself, so there is
+      # no NPM_TOKEN and no npm upgrade step.
       - name: Set up pnpm and Node.js
         uses: pnpm/setup@v2
         with:
@@ -54,10 +55,10 @@ jobs:
 
       - name: Create Release Pull Request or Publish
         id: changesets
-        uses: changesets/action@v1.9.0
+        uses: changesets/action@v2.1.2
         with:
-          publish: pnpm run release
-          commit: 'chore: release packages'
-          title: 'chore: release packages'
+          publish-script: pnpm run release
+          commit-message: 'chore: release packages'
+          pr-title: 'chore: release packages'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -8,7 +8,7 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "default": "./dist/index.js"
     }
   },
   "files": [
@@ -18,13 +18,17 @@
   "scripts": {
     "build": "tsdown",
     "examples": "pnpm run build && node examples/run.ts",
-    "dev": "vitest",
-    "test": "vitest run",
-    "lint": "tsc -p tsconfig.test.json",
-    "ci": "pnpm run lint && pnpm run test && pnpm run build",
-    "release": "pnpm run build && pnpm publish --provenance --no-git-checks",
+    "dev": "vitest --project node",
+    "test": "vitest run --project node",
+    "lint": "tsc -p . && tsc -p tests && tsc -p examples",
+    "ci": "pnpm run lint && pnpm run test && pnpm run build && pnpm run check:package && pnpm run check:types-floor",
+    "release": "pnpm run build && changeset publish",
     "changeset": "changeset",
-    "version": "changeset version"
+    "version": "changeset version",
+    "check:package": "publint && pnpm pack --out node_modules/.cache/attw/package.tgz && attw node_modules/.cache/attw/package.tgz --profile esm-only",
+    "check:types-floor": "node node_modules/typescript-floor/bin/tsc -p tests/floor",
+    "docs": "typedoc",
+    "test:browser": "vitest run --project 'browser*'"
   },
   "keywords": [
     "elm",
@@ -40,9 +44,9 @@
     "remote-data"
   ],
   "author": "B-Jones-RFD",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "engines": {
-    "node": ">=24"
+    "node": ">=22.12.0"
   },
   "publishConfig": {
     "access": "public",
@@ -57,11 +61,19 @@
   },
   "type": "module",
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@changesets/cli": "^3.0.3",
-    "@types/node": "^26.6.1",
+    "@types/node": "^22.20.7",
+    "@vitest/browser-playwright": "5.0.1",
+    "fast-check": "^4.11.0",
+    "playwright": "^1.65.1",
     "prettier": "^3.9.7",
+    "publint": "^0.3.25",
     "tsdown": "^0.23.0",
-    "typescript": "^7.0.2",
+    "typedoc": "^0.28.20",
+    "typescript": "^6.0.3",
+    "typescript-floor": "npm:typescript@~5.8.3",
+    "vite": "^8.4.0",
     "vitest": "^5.0.1"
   },
   "repository": {
