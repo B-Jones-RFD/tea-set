@@ -1,4 +1,4 @@
-// Builders shared by the test files (Standard §5). No Node APIs: the browser
+// Builders shared by the test files. No Node APIs: the browser
 // run imports this too.
 import * as fc from 'fast-check'
 import { Just, Nothing } from '../src/maybe.js'
