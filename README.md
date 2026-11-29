@@ -436,6 +436,10 @@ pnpm run ci     # lint, test (including type tests), build, package checks
 pnpm run docs   # generate the API reference into docs/
 ```
 
+The tests also run in Chromium and WebKit. Install those browsers once with
+`pnpm exec playwright install chromium webkit`, then run
+`pnpm run test:browser`.
+
 ## Versioning
 
 [SemVer](https://semver.org/). A change to an exported type is treated as an API change. See the [CHANGELOG](CHANGELOG.md) for release notes and breaking changes.

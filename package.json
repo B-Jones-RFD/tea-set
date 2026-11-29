@@ -55,7 +55,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "^11.13.0",
+      "version": "^11.28.11",
       "onFail": "download"
     }
   },
@@ -72,7 +72,7 @@
     "tsdown": "^0.23.0",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
-    "typescript-floor": "npm:typescript@~5.8.3",
+    "typescript-floor": "npm:typescript@~5.8.0",
     "unrun": "^0.3.1",
     "vite": "^8.4.0",
     "vitest": "^5.0.1"

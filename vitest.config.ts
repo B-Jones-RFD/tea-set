@@ -21,8 +21,8 @@ export default defineConfig({
         test: {
           name: 'browser',
           include: ['tests/**/*.test.ts'],
-          // tea-set claims browsers, so the suite also runs in Chromium and
-          // WebKit. Tests that need Node go in *.node.test.ts, which this
+          // The package claims browsers, so the suite also runs in Chromium
+          // and WebKit. Tests that need Node go in *.node.test.ts, which this
           // run skips.
           exclude: ['tests/**/*.node.test.ts', 'tests/floor/**'],
           browser: {
