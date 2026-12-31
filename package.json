@@ -22,7 +22,6 @@
     "test": "vitest run --project node",
     "lint": "tsc -p . && tsc -p tests && tsc -p examples",
     "ci": "pnpm run lint && pnpm run test && pnpm run build && pnpm run check:package && pnpm run check:types-floor",
-    "release": "pnpm run build && changeset publish",
     "changeset": "changeset",
     "version": "changeset version",
     "check:package": "publint && pnpm pack --out node_modules/.cache/attw/package.tgz && attw node_modules/.cache/attw/package.tgz --profile esm-only",
